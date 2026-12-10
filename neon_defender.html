@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Neon Defender — HTML5 Game</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070b18;color:#fff;font-family:system-ui,Arial}
+body{display:flex;align-items:center;justify-content:center}
+#wrap{position:relative;width:min(100vw,900px);height:min(100vh,600px);background:#090f25;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;inset:12px 14px auto;display:flex;justify-content:space-between;gap:10px;pointer-events:none;font-weight:800;text-shadow:0 2px 8px #000}
+.pill{background:#101b37cc;border:1px solid #34507d;border-radius:14px;padding:7px 12px;font-size:14px}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#050918cc;text-align:center;padding:22px}
+.panel{max-width:440px;background:linear-gradient(145deg,#17264b,#10172e);border:1px solid #42639a;border-radius:22px;padding:26px;box-shadow:0 18px 70px #0009}
+h1{margin:0 0 8px;font-size:clamp(28px,6vw,44px);color:#68e6ff}
+p{color:#c5d4f0;line-height:1.5}
+button{border:0;border-radius:13px;padding:12px 22px;background:linear-gradient(90deg,#20c9d8,#5b8cff);color:#061126;font-weight:900;font-size:16px}
+#touch{position:absolute;inset:auto 16px 16px;display:none;justify-content:space-between;align-items:end;pointer-events:none}
+.pad{display:flex;gap:10px}.touchbtn{pointer-events:auto;width:58px;height:58px;border-radius:50%;background:#182b51cc;border:1px solid #76dfff;color:white;font-size:22px;font-weight:900;touch-action:none}
+#fire{width:76px;height:76px;background:#8b3effcc;border-color:#d3a5ff}
+@media (pointer:coarse){#touch{display:flex}}
+.small{font-size:12px;color:#9db2d8}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="game" width="900" height="600" aria-label="Neon Defender game"></canvas>
+<div class="hud"><div class="pill">⭐ स्कोर: <span id="score">0</span></div><div class="pill">❤️ हेल्थ: <span id="health">100</span></div><div class="pill">⚡ लेवल: <span id="level">1</span></div></div>
+<div id="overlay"><div class="panel"><h1>NEON DEFENDER</h1><p>रोबोट ड्रोन से अपने बेस की रक्षा करें! निशाना लगाएँ, ऊर्जा-बॉल फायर करें और ज्यादा से ज्यादा स्कोर बनाएँ।</p><p class="small">कंप्यूटर: ← → या A/D से चलें · Space से फायर करें<br>मोबाइल: नीचे दिए कंट्रोल इस्तेमाल करें</p><button id="start">गेम शुरू करें</button></div></div>
+<div id="touch"><div class="pad"><button class="touchbtn" id="left">◀</button><button class="touchbtn" id="right">▶</button></div><button class="touchbtn" id="fire">✦</button></div>
+</div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),W=900,H=600;
+const scoreEl=document.getElementById('score'),healthEl=document.getElementById('health'),levelEl=document.getElementById('level'),overlay=document.getElementById('overlay');
+let player,shots,enemies,particles,score,health,level,frame,running,keys={},fireHeld=false,moveDir=0,lastShot=0;
+const rand=(a,b)=>a+Math.random()*(b-a);
+function reset(){player={x:W/2,y:H-75,w:42,h:42,speed:6,inv:0};shots=[];enemies=[];particles=[];score=0;health=100;level=1;frame=0;lastShot=0;updateHud()}
+function updateHud(){scoreEl.textContent=score;healthEl.textContent=health;levelEl.textContent=level}
+function burst(x,y,color,n=10){for(let i=0;i<n;i++)particles.push({x,y,vx:rand(-3,3),vy:rand(-3,3),life:rand(18,35),color})}
+function shoot(){if(frame-lastShot<12)return;lastShot=frame;shots.push({x:player.x,y:player.y-25,vy:-10});}
+function spawn(){let size=rand(25,38);enemies.push({x:rand(45,W-45),y:-40,r:size/2,vy:rand(1.5,2.5)+level*.25,hp:1,color:Math.random()>.5?'#ff668c':'#ffb84d',phase:rand(0,6)})}
+function start(){reset();running=true;overlay.style.display='none';requestAnimationFrame(loop)}
+document.getElementById('start').addEventListener('click',start);
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault()});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function bindHold(id,down,up){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();down()});['pointerup','pointercancel','pointerleave'].forEach(t=>el.addEventListener(t,up))}
+bindHold('left',()=>moveDir=-1,()=>{if(moveDir===-1)moveDir=0});
+bindHold('right',()=>moveDir=1,()=>{if(moveDir===1)moveDir=0});
+bindHold('fire',()=>fireHeld=true,()=>fireHeld=false);
+function drawBg(){ctx.fillStyle='#080e22';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#142448';ctx.lineWidth=1;for(let x=0;x<W;x+=50){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=50){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}for(let i=0;i<55;i++){let x=(i*137)%W,y=(i*79+frame*.35)%H;ctx.fillStyle='#7feaff88';ctx.fillRect(x,y,2,2)}}
+function drawPlayer(){ctx.save();ctx.translate(player.x,player.y);ctx.shadowBlur=22;ctx.shadowColor='#39eaff';ctx.fillStyle='#25d9e8';ctx.beginPath();ctx.moveTo(0,-27);ctx.lineTo(23,18);ctx.lineTo(0,10);ctx.lineTo(-23,18);ctx.closePath();ctx.fill();ctx.fillStyle='#eaffff';ctx.fillRect(-5,-5,10,13);ctx.fillStyle='#387cff';ctx.fillRect(-28,13,12,8);ctx.fillRect(16,13,12,8);ctx.restore()}
+function drawEnemy(e){ctx.save();ctx.translate(e.x,e.y);ctx.rotate(Math.sin(frame*.05+e.phase)*.12);ctx.shadowBlur=18;ctx.shadowColor=e.color;ctx.fillStyle=e.color;ctx.beginPath();ctx.roundRect(-e.r,-e.r,e.r*2,e.r*2,8);ctx.fill();ctx.fillStyle='#24152b';ctx.fillRect(-e.r*.55,-5,e.r*1.1,10);ctx.fillStyle='#fff';ctx.fillRect(-e.r*.38,-2,5,4);ctx.fillRect(e.r*.15,-2,5,4);ctx.restore()}
+function loop(){if(!running)return;frame++;drawBg();
+let dir=(keys['arrowleft']||keys['a']?-1:0)+(keys['arrowright']||keys['d']?1:0);if(moveDir)dir=moveDir;player.x=Math.max(28,Math.min(W-28,player.x+dir*player.speed));
+if(keys[' ']||fireHeld)shoot();
+if(frame%Math.max(24,70-level*5)===0)spawn();
+if(score>=level*150){level++;updateHud()}
+ctx.fillStyle='#1a2d52';ctx.fillRect(0,H-25,W,25);ctx.fillStyle='#294b78';ctx.fillRect(0,H-25,W,3);
+drawPlayer();
+for(let i=shots.length-1;i>=0;i--){let s=shots[i];s.y+=s.vy;ctx.shadowBlur=15;ctx.shadowColor='#78f5ff';ctx.fillStyle='#a8fbff';ctx.beginPath();ctx.ellipse(s.x,s.y,4,12,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;if(s.y<-20)shots.splice(i,1)}
+for(let i=enemies.length-1;i>=0;i--){let e=enemies[i];e.y+=e.vy;e.x+=Math.sin(frame*.025+e.phase)*.8;drawEnemy(e);
+let hit=shots.findIndex(s=>Math.hypot(s.x-e.x,s.y-e.y)<e.r+8);if(hit>=0){shots.splice(hit,1);burst(e.x,e.y,'#ffb84d',14);enemies.splice(i,1);score+=10;updateHud();continue}
+if(Math.hypot(player.x-e.x,player.y-e.y)<e.r+20||e.y>H-28){enemies.splice(i,1);health=Math.max(0,health-15);burst(e.x,e.y,'#ff668c',18);updateHud();if(health<=0){gameOver();return}}
+}
+for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx;p.y+=p.vy;p.life--;ctx.globalAlpha=Math.max(0,p.life/35);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4);ctx.globalAlpha=1;if(p.life<=0)particles.splice(i,1)}
+requestAnimationFrame(loop)}
+function gameOver(){running=false;overlay.style.display='flex';overlay.innerHTML=`<div class="panel"><h1>GAME OVER</h1><p>आपका स्कोर: <b>${score}</b></p><p>लेवल: <b>${level}</b></p><button id="again">फिर से खेलें</button></div>`;document.getElementById('again').addEventListener('click',start)}
+reset();drawBg();drawPlayer();
+})();
+</script>
+</body></html>
